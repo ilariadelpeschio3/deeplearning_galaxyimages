@@ -1,74 +1,48 @@
-# Galaxy Image Analysis
+Galaxy Image Analysis using Deep Learning
 
-Morphology classification and redshift regression on **Galaxy10 DECaLS**, with two CNNs trained from scratch in PyTorch (no pretrained weights).
+Authors: Ilaria Del Peschio Liberatore, Lorena Liparoti
 
-**Authors:** Ilaria Del Peschio Liberatore, Lorena Liparoti
-Project for a university Deep Learning exam.
+This project applies deep learning to galaxy images, with two convolutional neural networks implemented in PyTorch and trained from scratch, without pretrained weights. The first recognizes the morphology of a galaxy, the second estimates its redshift, an indicator of its distance.
 
-![One galaxy for each of the 10 classes](images/galaxy_classes.png)
+Source dataset
 
-## Results on the test set (3,347 images)
+Galaxy10 DECaLS: 17,736 RGB images (256 × 256) from the DESI Legacy Imaging Surveys, with morphological labels from Galaxy Zoo. License: CC BY 4.0. The dataset is not included here: the notebook downloads it (2.7 GB).
 
-| Task | Model | Result |
-|---|---|---|
-| Classification, 10 morphological classes | Dual-branch ResNet-18 (5.6 M parameters) | accuracy **0.822**, macro-F1 **0.805** |
-| Redshift regression | Compact GoogLeNet (0.45 M parameters) | MAE **0.0128**, R² **0.79** |
-
-The regression network reduces the MAE by 54% compared with a baseline that knows the true morphological class, and by 37% compared with a Random Forest trained on colours, brightness, concentration and apparent size.
-
-## Data
-
-[Galaxy10 DECaLS](https://zenodo.org/records/10845026) contains 17,736 RGB images (256 × 256), with labels from Galaxy Zoo and images from the DESI Legacy Imaging Surveys. It is released under CC BY 4.0. The dataset is not included here: the notebook downloads it (2.7 GB).
-
-Cleaning leaves 16,736 images. We removed:
-
-- 820 images with a different pixel scale (3 of them almost uniform);
-- 74 galaxies without redshift and 6 redshift outliers;
-- 100 images forming 50 pairs of identical pictures with conflicting labels.
-
-The split is 70/10/20, stratified by class. Images closer than 10 arcseconds in the sky are all kept in the training set, to avoid leakage. The training set is then subsampled to 8,200 images to reduce the computational cost.
-
-## Classification: dual-branch ResNet-18
-
-- **Branch A** sees the whole image, downsampled to 128 × 128 (global context).
-- **Branch B** sees the central 128 × 128 crop at full resolution (fine detail).
-
-The two feature vectors are concatenated before the classifier. Switching off one branch at inference time shows how much the network relies on each:
-
-| Active branches | Accuracy | Macro-F1 |
-|---|---|---|
-| A only | 0.752 | 0.733 |
-| B only | 0.788 | 0.765 |
-| A + B | **0.822** | **0.805** |
-
-![Confusion matrix](images/confusion_matrix.png)
-
-The hardest class is *Disturbed* (F1 0.447), often confused with *Unbarred loose spiral*.
-
-## Regression: compact GoogLeNet
-
-Five Inception modules with average pooling, followed by global average pooling and one linear layer.
-
-![Predicted vs true redshift](images/redshift_predictions.png)
-
+Project workflow
+Tasks
+Classification: assign each galaxy to one of 10 morphological classes.
+Regression: estimate the redshift from the image alone.
+Data cleaning
+Removed 820 images with a different pixel scale, 74 galaxies without redshift and 6 redshift outliers.
+Removed 50 pairs of identical images with conflicting labels, found by hashing the pixels.
+16,736 images remain.
+Data splitting and pipeline
+70/10/20 split, stratified by class. The training set is then subsampled to 8,200 images to reduce the computational cost.
+Images closer than 10 arcseconds in the sky are kept in the training set, to avoid data leakage.
+Augmentation with flips and 90° rotations only, to preserve the size and colour information related to redshift.
+Classification model: dual-branch ResNet-18
+Branch A sees the whole image at half resolution (global context), Branch B the central crop at full resolution (fine detail).
+The two feature vectors are concatenated before the final linear layer. Branch dropout is used during training.
+Trained with weighted cross-entropy, AdamW and cosine annealing.
+Regression model: compact GoogLeNet
+Five Inception modules with average pooling, for about 450,000 parameters.
+Trained with MSE loss on the standardized redshift, AdamW, ReduceLROnPlateau and early stopping.
+Results on the test set
+Classification: accuracy 0.822, macro-F1 0.805.
+With only one branch active, macro-F1 drops to 0.733 (A) and 0.765 (B).
+The hardest class is Disturbed, often confused with Unbarred loose spiral.
+Regression: MAE 0.0128, R² 0.79.
+The MAE is 54% lower than a baseline based on the true morphological class, and 37% lower than a Random Forest trained on simple image features.
 Nearby galaxies tend to be overestimated and distant ones underestimated.
-
-## Limitations
-
-- Each final model was trained once, with a single seed.
-- The ablation switches off branches of one trained network. It does not compare against single-branch networks trained from scratch, so the effect of the fusion is not separated from that of model size.
-
-## How to run
-
-The notebook is written for Google Colab with a GPU (we used a Tesla T4).
-
-1. Open `Galaxy_project.ipynb` in Colab and select a GPU runtime.
-2. If needed, change `WORK_DIR`, the Google Drive folder for the dataset and checkpoints.
-3. Run all the cells. Checkpoints are not included, so the first run trains the models.
-
-Main versions: Python 3.13, PyTorch 2.14.1, torchvision 0.29.1, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1.
-
-## Files
-
-- `Galaxy_project.ipynb`: code, outputs and analysis
-- `Galaxy_presentation.pdf`: slides
+Limitations
+Each final model was trained once, with a single seed.
+The two-branch network was not compared with a single-branch one trained from scratch.
+Files
+Galaxy_project.ipynb: code, outputs and analysis. Written for Google Colab with a GPU; the trained weights are not included.
+Galaxy_presentation.pdf: slides.
+References
+Deep Residual Learning for Image Recognition (He et al., 2015)
+Going Deeper with Convolutions (Szegedy et al., 2014)
+Decoupled Weight Decay Regularization (Loshchilov & Hutter, 2019)
+Deep learning methods for obtaining photometric redshift estimations from images (Henghes et al., 2022)
+Photometric redshifts from SDSS images using a convolutional neural network (Pasquet et al., 2019)
